@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import inspect
 
 from app.core.exceptions import validation_exception_handler, http_exception_handler
 from app.database import engine, SessionLocal
@@ -13,14 +14,34 @@ from app.routers.reviews import seed_reviews
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    Base.metadata.create_all(bind=engine)
-    # 강의평 테이블이 비어 있으면 기본 데이터 시드
+    # 스키마 생성 경로는 Alembic 으로 단일화한다 (create_all 사용 안 함).
+    # 기동 전에 `alembic upgrade head` 가 실행돼 있어야 한다 — install.sh /
+    # vibeserver-install.sh 가 이미 수행한다.
+    _require_migrated()
+
+    # 강의평 테이블이 비어 있으면 기본 데이터 시드 (스키마가 아닌 데이터 작업)
     db = SessionLocal()
     try:
         seed_reviews(db)
     finally:
         db.close()
     yield
+
+
+def _require_migrated() -> None:
+    """마이그레이션이 적용되지 않은 DB로 기동하는 것을 조기에 막는다.
+
+    예전에는 create_all 이 빠진 테이블을 조용히 만들어줘서, 마이그레이션을 건너뛴
+    환경과 적용한 환경의 스키마가 서로 달라지는 원인이 됐다.
+    """
+    inspector = inspect(engine)
+    missing = [t for t in Base.metadata.tables if not inspector.has_table(t)]
+    if missing:
+        raise RuntimeError(
+            "DB 스키마가 최신이 아닙니다. 누락된 테이블: "
+            + ", ".join(sorted(missing)[:10])
+            + "\n  → `alembic upgrade head` 를 먼저 실행하세요."
+        )
 
 
 app = FastAPI(

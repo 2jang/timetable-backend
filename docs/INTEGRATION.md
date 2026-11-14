@@ -1,5 +1,13 @@
 # 프론트엔드 × 백엔드 통합 계획
 
+> **이 문서는 2026-05 작성 당시의 계획안이다.** 현재 구현과 다른 부분:
+>
+> - 경로의 `/v1` 프리픽스는 05-13에 제거됐다. 실제 경로는 `/auth/login` 처럼 루트에서 시작한다
+> - Phase 3 백엔드 항목 중 `interests` 태그 매칭, `graduation_requirements` 기반 부스트,
+>   플랜별 이동 거리 반환은 ✅ 로 표시돼 있으나 구현되지 않았다
+>
+> 현재 명세는 [API_SPEC.md](API_SPEC.md) 를 기준으로 한다.
+
 `suwon_smart_timetable.html` 의 인라인 목업 데이터를 제거하고  
 `timetable-backend` API 로 교체하는 작업 목록.
 

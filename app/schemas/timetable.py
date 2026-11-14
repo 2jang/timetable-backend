@@ -18,6 +18,9 @@ class RecommendRequest(BaseModel):
     completed_course_names: Optional[List[str]] = None
     # 미이수 균형교양 영역(1~6) — 해당 영역 과목을 다른 균형교양보다 먼저 추천
     unmet_balance_areas: Optional[List[int]] = None
+    # 학과 일치는 기본 필수 조건이다. 후보가 부족할 때 서버가 임의로 타 학과까지
+    # 넓히지 않고, 사용자가 명시적으로 이 값을 켤 때만 완화한다.
+    allow_other_departments: bool = False
 
 
 class CourseScheduleOut(BaseModel):
