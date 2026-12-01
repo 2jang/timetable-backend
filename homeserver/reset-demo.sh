@@ -4,7 +4,8 @@
 # 데모 계정은 포트폴리오 데모의 로그인 화면에 미리 들어 있는 공개 계정이다(2jang/timetable-frontend).
 # 방문자가 저장한 시간표, 강의평, 바꾼 프로필이 쌓이므로 하루에 한 번 지우고 같은 아이디로 다시 가입시킨다.
 #   1. 서버가 응답하는지 먼저 본다(다시 가입시킬 수 없으면 지우지 않는다).
-#   2. 데모 계정이 남긴 기록(강의평, 저장·추천 시간표, 이수 기록, 학점)과 계정을 지운다. 다른 계정은 건드리지 않는다.
+#   2. 데모 계정이 남긴 기록(강의평, 저장·추천 시간표, 이수 기록, 학점, 동기화한 이수 과목과 학기별 수강 이력)과 계정을 지운다.
+#      다른 계정은 건드리지 않는다.
 #   3. 서버 API 로 다시 가입시킨다(비밀번호 해시와 프로필은 앱이 만든다).
 #
 # 계정 정보: ../_infra/secrets/demo-timetable.txt (DEMO_USERNAME, DEMO_PASSWORD, DEMO_STUDENT_ID, DEMO_NAME, DEMO_GRADE, DEMO_DEPARTMENT)
@@ -37,6 +38,12 @@ DELETE rp FROM recommendation_plans rp
 DELETE FROM timetable_recommendations WHERE student_id = @sid;
 DELETE FROM course_history WHERE student_id = @sid;
 DELETE FROM student_credits WHERE student_id = @sid;
+-- 이수 이력 동기화 테이블(마이그레이션 0006). 계정을 지우면 함께 지워지게 돼 있지만 직접 지워 둔다.
+DELETE ghi FROM grade_history_items ghi
+  JOIN grade_history_semesters ghs ON ghs.id = ghi.semester_id
+  WHERE ghs.user_id = @uid;
+DELETE FROM grade_history_semesters WHERE user_id = @uid;
+DELETE FROM completed_course_entries WHERE user_id = @uid;
 DELETE FROM students WHERE id = @sid;
 DELETE FROM users WHERE id = @uid;
 SQL
