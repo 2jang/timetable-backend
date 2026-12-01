@@ -1,0 +1,21 @@
+# 이미지에 넣지 않을 것.
+#
+# seed/, suwon_electives.json, alembic/, homeserver/ 는 빼면 안 된다.
+# 컨테이너가 시작할 때 마이그레이션과 시드에 쓴다.
+
+# 설정과 비밀값. 컨테이너에는 compose 의 env_file 로만 넣는다.
+# 저장소에 올라가 있는 .env 가 이미지에 들어가면 app/config.py 가 그 값을 읽는다.
+.env
+.env.*
+!.env.example
+
+# 이력, 캐시, 로컬 실행 흔적
+.git
+.github
+**/__pycache__
+**/*.pyc
+.venv
+venv
+logs
+.pytest_cache
+.mypy_cache

@@ -1,0 +1,55 @@
+# 홈서버용 실행 정의.
+#
+#   주소: https://timetable-backend.2jang.dev → (Cloudflare Tunnel) → 127.0.0.1:8121
+#   화면: https://timetable.2jang.dev (github.com/2jang/timetable-frontend)
+#
+# docker-compose.yml 과 다른 점
+#   - api 만 실행한다. MySQL 은 따로 띄우지 않고 홈서버 공용 MySQL(servers-mysql)의
+#     DB suwon_timetable 을 쓴다.
+#   - 설정은 .env.homeserver 에서 읽는다(homeserver/make-env.sh 가 만든다).
+#     저장소에 들어 있는 .env 는 쓰지 않는다(.dockerignore 로 이미지에서도 뺀다).
+#   - 시작할 때 homeserver/entrypoint.sh 가 마이그레이션(alembic upgrade head)을 하고,
+#     강의 데이터가 비어 있으면 시드를 넣은 다음 서버를 실행한다. --reload 는 쓰지 않는다.
+#   - 포트는 127.0.0.1:8121 하나만 연다.
+#
+# 실행
+#   이 폴더에는 예전 구성(docker-compose.yml)도 있으므로 반드시 -f compose.homeserver.yml 을 붙인다.
+#
+#   ~/Servers/_infra/bin/provision-db.sh suwon_timetable
+#   homeserver/make-env.sh
+#   docker compose -f compose.homeserver.yml up -d --build
+#
+# 강의 데이터에서 빠진 것만 다시 채울 때(이미 있는 행은 건드리지 않는다)
+#   docker compose -f compose.homeserver.yml run --rm api python -m seed.seed
+name: servers-timetable
+
+services:
+  api:
+    build: .
+    image: servers/timetable-backend
+    container_name: servers-timetable-api
+    restart: on-failure
+    command: ["sh", "homeserver/entrypoint.sh"]
+    ports:
+      - "127.0.0.1:8121:8000"
+    env_file:
+      - .env.homeserver
+    environment:
+      PYTHONUNBUFFERED: "1"
+      # 빈 강의실 화면의 "지금 몇 교시인지" 계산이 서버 시각을 쓴다.
+      TZ: Asia/Seoul
+    mem_limit: 768m
+    networks:
+      - servers-net
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      # 처음 시작할 때는 시드를 넣느라 시간이 더 걸린다.
+      start_period: 120s
+
+networks:
+  servers-net:
+    external: true
