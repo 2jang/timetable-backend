@@ -3,6 +3,8 @@
 수원대학교 스마트 시간표 서비스의 백엔드 API 서버입니다.  
 FastAPI + MySQL 기반으로 동작합니다.
 
+📖 **문서** — [docs/](docs/) · [서버 구조](docs/SERVER_ARCHITECTURE.md) · [API 명세](docs/API_SPEC.md) · [DB 스키마](docs/DB_SCHEMA.md)
+
 ---
 
 ## 기술 스택
@@ -60,72 +62,31 @@ docker compose up --build
 
 ## 데이터 초기화 구조
 
-`install.sh` / `install.bat` 는 **별도 CSV 없이** 아래 두 단계로 DB를 완전히 초기화합니다.
+`install.sh` / `install.bat` 가 아래 순서로 DB를 초기화합니다.
 
-| 단계 | 스크립트 | 내용 |
+| 단계 | 명령 | 내용 |
 |---|---|---|
-| 5/6 | `seed/Dump20260513.sql` import | 스키마 + 강의·빌딩·학과 기본 데이터 (851과목/1617분반) |
-| 6/6 | `alembic upgrade head` | 추가 스키마 마이그레이션 (buildings 좌표·aliases, walk_edges 테이블) |
-| 6/6 | `python3 -m seed.load_html_mock` | 졸업요건·필수과목 적재, 빌딩 좌표/aliases/아이콘 보강, walk_edges 적재 |
+| 1 | `alembic upgrade head` | 스키마 생성·마이그레이션 (스키마 변경의 유일한 경로) |
+| 2 | `python3 -m seed.seed --reset` | `seed/data/*.json` 을 DB에 적재 |
+| 3 | `python3 -m seed.seed_balance_areas suwon_electives.json` | 균형교양 영역(1~6) 매핑 |
 
----
+`--reset` 은 FK 안전 순서로 기존 데이터를 비우고 다시 넣습니다. 생략하면 upsert 로 동작합니다.
 
-### 학기 데이터 갱신 (새 학기 CSV)
+### 적재되는 데이터
 
-새 학기 강의 데이터가 생기면 CSV로 직접 적재합니다. install 스크립트와 무관하게 수동 실행합니다.
+| 파일 | 내용 |
+|---|---|
+| `course_pool.json` | 강좌 851건 / 분반 1,617개 / 주간 세션 1,796개 |
+| `dept_grad_data.json` | 학과 18개의 졸업요건 + 필수과목 체크리스트 |
+| `campus_buildings.json` | 건물 26개 (좌표·표고·지형·별칭) |
+| `walk_edges.json` | 건물 간 도보 간선 40개 (양방향 자동 생성) |
+| `uni_data.json` | 단과대 → 학부 → 전공 트리. 시드 외에 런타임에서도 직접 읽음 |
+| `room_aliases.json` | 강의실 접두사 → 건물 매핑 |
 
-```bash
-# 새 학기 강의 적재
-python3 -m seed.load_suwon_courses --csv data/suwon_2026_2.csv --semester 2026-2
+> 스키마는 반드시 Alembic 으로만 변경합니다. 서버는 기동 시 누락 테이블이 있으면
+> `alembic upgrade head` 안내와 함께 중단합니다.
 
-# 메타데이터(빌딩/강의실/학부/학과) 갱신 + room_id 역채우기
-python3 -m seed.load_meta --csv data/suwon_2026_2.csv --backfill
-```
-
-CSV 컬럼 스펙, 교과구분 매핑 등 상세 내용은 `seed/load_suwon_courses.py` 상단 docstring 참조.
-
----
-
-### HTML 목업 데이터 적재 (`seed.load_html_mock`)
-
-`suwon_smart_timetable.html` 안에 인라인된 JS 상수를 JSON 파일로 분리한 뒤,
-기존 DB 컨벤션(`Dump20260513.sql`) 에 맞춰 적재합니다.
-
-```bash
-# 1) HTML → JSON 추출 (1회, 1MB 미만)
-python3 -m seed._extract_html_mock --html /path/to/suwon_smart_timetable.html
-
-# 2) 기본: 빌딩 name/icon 보강 + 졸업요건 + required_courses 매칭
-python3 -m seed.load_html_mock
-
-# 3) 강의(course_pool, 851과목/1617분반) 까지 함께 적재 (신규 설치용)
-python3 -m seed.load_html_mock --include-courses
-
-# 4) UNI_DATA 학술 트리도 적재 (주의: 기존 colleges 와 의미 충돌)
-python3 -m seed.load_html_mock --include-uni-tree
-
-# 5) dry-run: 통계만
-python3 -m seed.load_html_mock --include-courses --dry-run
-```
-
-추출 결과는 `seed/data/` 에 저장됩니다:
-| 파일 | 용도 | DB 적재 |
-|---|---|---|
-| `campus_buildings.json` | 빌딩 메타(번호·좌표·표고·alias) | ✅ name/icon 보강 |
-| `dept_grad_data.json`   | 학과별 졸업요건 + 필수과목 체크리스트 | ✅ 졸업요건/필수과목 |
-| `course_pool.json`      | 851 과목 / 1617 분반 / 1796 세션 | ⚙️ `--include-courses` |
-| `uni_data.json`         | 단과대 → 학부 → 전공 학술 트리 | ⚙️ `--include-uni-tree` |
-| `room_aliases.json`     | 강의실 접두사 → 빌딩 매핑 | 참조용 (DB 미적재) |
-| `walk_edges.json`       | 빌딩 간 도보 그래프 | 참조용 (DB 미적재) |
-
-**컨벤션**: 빌딩은 덤프와 동일하게 한글 접두사(`인문`, `종합`, `IT` 등)를 `building_id` 로 사용합니다. CAMPUS_BUILDINGS 의 `aliases` 가 매핑 키 역할을 합니다.
-
-install 시에는 `load_html_mock` (기본 모드, 플래그 없음)이 자동 실행되어 졸업요건과 빌딩 메타를 채웁니다.
-
-**UNI_DATA 주의**: 학술 단과대(`지능형SW융합대학`, `인문사회융합대학` 등)는 기존 `colleges` 테이블(덤프 기반: `컴퓨터공학`, `회계` 등)과 의미가 다릅니다. `--include-uni-tree` 사용 시 두 컨벤션이 같은 테이블에 혼재함에 주의.
-
----
-
+자세한 파이프라인은 [docs/SERVER_ARCHITECTURE.md](docs/SERVER_ARCHITECTURE.md) 6장 참고.
 ## 프로젝트 구조
 
 ```
@@ -141,14 +102,14 @@ timetable-backend/
 │   └── core/                # 인증, 예외처리, 교시 유틸
 ├── alembic/                 # DB 마이그레이션
 ├── seed/
-│   ├── Dump20260513.sql         # 기본 DB 덤프 (스키마 + 강의/빌딩/학과 데이터)
-│   ├── load_html_mock.py        # 목업 JSON → DB 적재 (install 자동 실행)
-│   ├── _extract_html_mock.py    # suwon_smart_timetable.html → JSON 추출 (1회용)
-│   ├── load_suwon_courses.py    # 새 학기 강의 CSV ETL
-│   ├── load_meta.py             # 새 학기 빌딩/강의실/학부/학과 갱신
-│   └── data/                    # 목업 JSON (campus_buildings, dept_grad_data, course_pool 등)
+│   ├── seed.py                  # JSON → DB 시더 (--reset 지원)
+│   ├── seed_balance_areas.py    # 균형교양 영역 매핑
+│   ├── _extract_html_mock.py    # HTML → JSON 추출 (1회용, 현재 미사용)
+│   └── data/                    # 시드 JSON (course_pool, campus_buildings 등)
+├── tests/                   # pytest 통합 테스트
+├── docs/                    # 설계·명세·운영 문서
 ├── app.py                   # 로컬 실행 진입점
-├── test_api.py              # API 통합 테스트 스크립트
+├── test_api.py              # 수동 API 점검 스크립트 (requests 기반)
 ├── install.bat              # Windows 설치 스크립트
 ├── install.sh               # Mac/Linux 설치 스크립트
 ├── docker-compose.yml

@@ -80,6 +80,13 @@ def get_graduation_analysis(student: Student, db: Session) -> dict:
 
     semester_label = f"{(student.grade - 1) * 2 + 1}학기"
 
+    # 집계 범위를 명시한다 — 이수로 입력했지만 강의 DB에서 찾지 못해
+    # 학점 계산에서 빠진 항목이 몇 개인지 UI가 사용자에게 알릴 수 있도록.
+    from app.services import user_sync_service
+
+    excluded = user_sync_service.unresolved_count(db, student)
+    has_requirements = bool(reqs)
+
     return {
         "student_summary": {
             "college": student.college,
@@ -95,6 +102,13 @@ def get_graduation_analysis(student: Student, db: Session) -> dict:
             "percentage": min(100, int(done_total / total_required * 100)) if total_required else 0,
         },
         "categories": categories,
+        "coverage": {
+            # 요건 데이터가 없으면 total_required 는 기본값 130 이다 — 추정치임을 알린다
+            "requirements_found": has_requirements,
+            "total_required_is_default": not has_requirements,
+            # 강의 DB 매칭 실패로 집계에서 제외된 입력 항목 수
+            "excluded_unmatched": excluded,
+        },
     }
 
 
