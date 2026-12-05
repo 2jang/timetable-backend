@@ -5,6 +5,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import inspect
 
+from app.api_docs import add_scalar_docs
 from app.core.exceptions import validation_exception_handler, http_exception_handler
 from app.database import engine, SessionLocal
 from app.models import Base
@@ -48,9 +49,11 @@ app = FastAPI(
     lifespan=lifespan,
     title="수원대 스마트 시간표 API",
     version="1.0",
-    docs_url="/docs",
-    redoc_url="/redoc",
+    # API 문서는 /docs 의 Scalar 화면 하나만 둔다(기본 Swagger UI·ReDoc 은 끈다). 내용은 /openapi.json.
+    docs_url=None,
+    redoc_url=None,
 )
+add_scalar_docs(app)
 
 app.add_middleware(
     CORSMiddleware,

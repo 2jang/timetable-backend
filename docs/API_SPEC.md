@@ -3,7 +3,7 @@
 `timetable-backend` REST API 명세. 코드 기준(`app/routers/*`, `app/services/*`)으로 작성됨.
 
 - 관련 문서: [SERVER_ARCHITECTURE.md](SERVER_ARCHITECTURE.md) · [DB_SCHEMA.md](DB_SCHEMA.md)
-- 대화형 문서: 서버 기동 후 `/docs` (Swagger) · `/redoc`
+- 대화형 문서: 서버 기동 후 `/docs` (Scalar)
 
 ---
 

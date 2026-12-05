@@ -51,7 +51,7 @@
 |---|---|---|
 | 프로세스 | `uvicorn app.main:app` (단일 워커) | `app.py` |
 | 포트 | 8000 | `app.py` |
-| API 문서 | `/docs` (Swagger), `/redoc` | `app/main.py` |
+| API 문서 | `/docs` (Scalar) | `app/main.py`, `app/api_docs.py` |
 | 헬스체크 | `GET /health` → `{"status":"ok"}` | `app/main.py` |
 | DB 커넥션 | `pool_pre_ping=True`, `pool_recycle=3600` | `app/database.py` |
 | 세션 주입 | `Depends(get_db)` — 요청 단위 `SessionLocal` | `app/database.py` |
