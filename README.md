@@ -1,5 +1,7 @@
 # 수원대 스마트 시간표 - Backend
 
+[![status](https://img.shields.io/endpoint?url=https%3A%2F%2Fstatus.2jang.dev%2Fapi%2Fbadge%3Fid%3Dtimetable-api%26label%3Dstatus%26up%3DOnline%26down%3DOffline%26colorUp%3D10b981%26colorDown%3Ddf484a&style=for-the-badge&logo=cloudflare&logoColor=white&labelColor=065f46)](https://status.2jang.dev)
+
 수원대학교 스마트 시간표 서비스의 백엔드 API 서버입니다.  
 FastAPI + MySQL 기반으로 동작합니다.
 
